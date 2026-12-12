@@ -114,7 +114,7 @@ function terrain(scene) {
 
 function cottage(group, x, z, w, d, wall, roof) {
   const y = height(x, z);
-  cube(group, '#bbae91', x, y - 0.1, z, w + 0.45, 2.25, d + 0.4);
+  cube(group, '#bbae91', x, y - 0.56, z, w + 0.45, 1.42, d + 0.4);
   cube(group, wall, x, y + 1.45, z, w, 3.5, d);
   cube(group, '#f6dfb1', x, y + 2.8, z, w + 0.4, 0.18, d + 0.45);
   for (const sign of [-1, 1]) {
@@ -123,7 +123,67 @@ function cottage(group, x, z, w, d, wall, roof) {
     cube(group, '#f4ddac', x + sign * w * 0.31, y + 1.45, z - d / 2 - 0.06, 1.12, 1.15, 0.21);
     cube(group, '#405e63', x + sign * w * 0.31, y + 1.54, z - d / 2 - 0.18, 0.87, 0.88, 0.09);
   }
+  const gable = new T.Shape();
+  gable.moveTo(-w * .5, 0);
+  gable.lineTo(w * .5, 0);
+  gable.lineTo(0, 1.09);
+  gable.closePath();
+  for (const side of [-1, 1]) {
+    const end = new T.Mesh(new T.ShapeGeometry(gable), surface(wall));
+    end.position.set(x, y + 3.04, z + side * d * .5);
+    end.rotation.y = side < 0 ? Math.PI : 0;
+    group.add(end);
+  }
   cube(group, '#4f6159', x, y + 0.96, z - d / 2 - 0.06, 1.15, 1.95, 0.18);
+}
+
+function coconutPalm(group, x, z, slope) {
+  const y = height(x, z);
+  const trunk = new T.CatmullRomCurve3([
+    new T.Vector3(x, y, z), new T.Vector3(x + slope * .3, y + 1.45, z),
+    new T.Vector3(x + slope, y + 3.5, z + .26)
+  ]);
+  group.add(new T.Mesh(new T.TubeGeometry(trunk, 9, .127, 6, false), surface('#917356')));
+  const head = trunk.getPoint(1);
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4;
+    const leaf = new T.BufferGeometry();
+    const vertices = [], triangles = [];
+    const length = 1.35 + (i % 3) * .18;
+    for (let k = 0; k <= 7; k++) {
+      const t = k / 7;
+      const width = .39 * Math.sin(Math.PI * t) * (1 - .45 * t);
+      const lift = .72 * Math.sin(Math.PI * t * .92) - t * .56;
+      for (const s of [-1, 0, 1]) {
+        vertices.push(head.x + Math.cos(a) * t * length - Math.sin(a) * s * width,
+          head.y + lift - Math.abs(s) * width * .32,
+          head.z + Math.sin(a) * t * length + Math.cos(a) * s * width);
+      }
+      if (k > 0) {
+        const b = (k - 1) * 3;
+        triangles.push(b, b+3, b+1, b+1, b+3, b+4, b+1, b+4, b+2, b+2, b+4, b+5);
+      }
+    }
+    leaf.setAttribute('position', new T.Float32BufferAttribute(vertices, 3));
+    leaf.setIndex(triangles);
+    leaf.computeVertexNormals();
+    const green = surface(i % 2 ? '#70966c' : '#57876a');
+    green.side = T.DoubleSide;
+    group.add(new T.Mesh(leaf, green));
+  }
+}
+
+function wildflowers(group) {
+  for (let i = 0; i < 60; i++) {
+    const z = 49 + (i * 7.171) % 45;
+    const side = i % 2 ? -1 : 1;
+    const x = 3 + Math.sin((z - 38) * .1) * 5 + side * (2.95 + (i * 2.25) % 9);
+    const y = height(x, z);
+    const color = ['#d699ad', '#eed6a3', '#ab9ad4'][i % 3];
+    part(group, tubeGeo, '#6e9872', x, y + .14, z, .017, .27, .017);
+    rounded(group, color, x, y + .28, z, .112, .059, .099);
+    rounded(group, '#f6d19a', x, y + .324, z, .041, .032, .039);
+  }
 }
 
 function landscape(group) {
@@ -145,6 +205,16 @@ function landscape(group) {
       rounded(group, index % 4 === 0 ? '#a9b981' : '#649875', x, y + 1.9 * size, z, 1.2 * size, 1.45 * size, size);
     }
   }
+  wildflowers(group);
+  for (const [x, z, tilt] of [[-22, 99, .66], [-17, 96, .4], [-13, 98, .34], [10, 94, -.44], [16, 96, -.68], [22, 99, -.46]]) {
+    coconutPalm(group, x, z, tilt);
+  }
+  for (const [x, z] of [[-16, 95], [13, 95], [-13, 81], [9, 68]]) {
+    const y = height(x, z);
+    cube(group, '#916e56', x, y + .39, z, 2.2, .19, .59);
+    cube(group, '#a68161', x, y + .69, z - .30, 2.2, .40, .12);
+    for (const dx of [-.73, .73]) cube(group, '#796756', x + dx, y + .16, z, .13, .58, .40);
+  }
   for (const x of [-9, 3]) {
     cube(group, '#8d6d56', x, 0.20, 104, 3.7, 0.19, 9);
     for (let i = 0; i < 7; i++) {
@@ -163,9 +233,9 @@ function landscape(group) {
 
 function ridges(scene) {
   for (const [x, z, w, d, h, color] of [
-    [-49, 53, 23, 23, 18, '#739389'], [48, 58, 23, 28, 20, '#728e84'],
-    [-56, 84, 23, 23, 22, '#83a492'], [58, 86, 24, 24, 17, '#87a397'],
-    [-89, 148, 31, 26, 15, '#6e9999'], [86, 163, 30, 26, 23, '#709a9a']
+    [-60, 58, 24, 25, 14, '#739389'], [59, 59, 22, 24, 16, '#728e84'],
+    [-62, 87, 28, 22, 18, '#83a492'], [64, 88, 27, 26, 17, '#87a397'],
+    [-89, 148, 31, 26, 15, '#6e9999'], [86, 163, 30, 26, 23, '#709a9a'], [17, 178, 16, 8, 7, '#83a799']
   ]) {
     const geometry = new T.SphereGeometry(1, 35, 16, 0, Math.PI * 2, 0, Math.PI / 2);
     const points = geometry.attributes.position;
@@ -221,6 +291,18 @@ export function makeCity(scene) {
   landscape(hills);
   batchStaticScene(hills);
   scene.add(hills);
+  const moored = rideModel('boat');
+  moored.position.set(5.2, .11, 108.4);
+  moored.rotation.y = -.27;
+  scene.add(moored);
+  for (const [x, z] of [[-18, 133], [19, 137]]) {
+    const buoy = new T.Group();
+    rounded(buoy, '#b96d68', x, .05, z, .38, .30, .38);
+    const flag = part(buoy, tubeGeo, '#d5c296', x, .52, z, .035, .76, .035);
+    flag.rotation.z = -.05;
+    cube(buoy, '#e4b66b', x + .20, .84, z, .36, .23, .035);
+    scene.add(buoy);
+  }
   const markers = [];
   for (const place of places) {
     const y = height(place.x, place.z);
@@ -235,7 +317,7 @@ export function makeCity(scene) {
     scene.add(halo);
     markers.push({ label, halo, place });
   }
-  return { sea, markers, clouds };
+  return { sea, markers, clouds, moored };
 }
 
 const torsoGeo = new T.LatheGeometry([
@@ -323,8 +405,8 @@ export function makeActor(scene, color, skin, name, style = 0) {
     leg.position.set(side * .118, .735, 0);
     const knee = new T.Group();
     knee.position.y = -.29;
-    rounded(leg, '#46556a', 0, -.145, 0, .108, .20, .114);
-    rounded(knee, '#46556a', 0, -.119, 0, .089, .169, .090);
+    rounded(leg, '#46556a', 0, -.167, 0, .108, .236, .114);
+    rounded(knee, '#46556a', 0, -.105, 0, .098, .205, .101);
     rounded(knee, '#e9d5ac', 0, -.299, .051, .114, .055, .178);
     rounded(knee, '#a26a55', 0, -.268, .043, .108, .073, .165);
     leg.add(knee);
@@ -333,7 +415,7 @@ export function makeActor(scene, color, skin, name, style = 0) {
     const elbow = new T.Group();
     elbow.position.set(side * .031, -.236, 0);
     rounded(arm, color, side * .027, -.104, 0, .106, .169, .113).rotation.z = side * .13;
-    rounded(elbow, color, side * .01, -.078, .004, .075, .124, .082);
+    rounded(elbow, color, side * .01, -.052, .004, .085, .141, .089);
     rounded(elbow, skin, side * .012, -.197, .013, .064, .094, .054);
     arm.add(elbow);
     body.add(leg, arm);

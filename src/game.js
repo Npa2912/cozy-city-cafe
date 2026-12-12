@@ -638,6 +638,7 @@ function launch() {
       }
     }
     city.sea.material.uniforms.time.value = time;
+    city.moored.position.y = .10 + Math.sin(time * 1.7) * .035;
     if (frame - lastHUD > 110) {
       syncHUD(now, time);
       lastHUD = frame;
