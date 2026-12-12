@@ -15,6 +15,7 @@ const palette = {
   dark: "#343b42",
 };
 let seed = 7381;
+let gameDetail = false;
 const random = () => {
   seed = (seed * 1664525 + 1013904223) >>> 0;
   return seed / 4294967296;
@@ -43,7 +44,8 @@ function mesh(parent, geometry, material, x = 0, y = 0, z = 0) {
 function box(parent, x, y, z, w, h, d, color, r = 0.08) {
   return mesh(
     parent,
-    new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 3, h / 3, d / 3)),
+    gameDetail && r <= 0.055 ? new THREE.BoxGeometry(w, h, d)
+      : new RoundedBoxGeometry(w, h, d, gameDetail ? 1 : 2, Math.min(r, w / 3, h / 3, d / 3)),
     color,
     x,
     y,
@@ -61,7 +63,7 @@ function cylinder(parent, x, y, z, rt, rb, h, color, segments = 32) {
   );
 }
 function sphere(parent, x, y, z, rx, ry, rz, color) {
-  const o = mesh(parent, new THREE.SphereGeometry(1, 20, 12), color, x, y, z);
+  const o = mesh(parent, new THREE.SphereGeometry(1, gameDetail ? 12 : 20, gameDetail ? 8 : 12), color, x, y, z);
   o.scale.set(rx, ry, rz);
   return o;
 }
@@ -456,8 +458,8 @@ function paving() {
     512,
   );
 }
-function ground(scene) {
-  box(scene, 0, -0.35, -28, 130, 0.4, 150, "#aaa08e");
+function ground(scene, game) {
+  box(scene, 0, -0.35, game ? -30 : -28, game ? 54 : 130, 0.4, game ? 138 : 150, "#aaa08e");
   const asphalt = artwork((c, W, H) => {
     const data = c.createImageData(W, H);
     for (let i = 0; i < data.data.length; i += 4) {
@@ -1230,9 +1232,10 @@ function rightForeground(scene) {
   hangingSign(sign, 0, 0, 0, "flower");
   scooter(scene, 13, -4);
 }
-export function buildStreet(scene) {
+export function buildStreet(scene, { game = false } = {}) {
   seed = 7381;
-  ground(scene);
+  gameDetail = game;
+  ground(scene, game);
   // Street axis extends from the foreground to the market at the vanishing point.
   tower(scene, -14, -9, 7, 21, "#c0c9ca");
   tower(scene, -10, -17, 6.5, 16, "#d4b548", 2);
@@ -1319,6 +1322,7 @@ export function buildStreet(scene) {
       ["#d8b5a6", "#a0b6c6", "#c4c9b4", "#e1c983", "#a1bbb1"][i % 5],
     );
   }
+  if (game) return;
   // A painted atmospheric sky avoids hard geometric silhouettes in the clouds.
   const sky = artwork(
     (c, W, H) => {
