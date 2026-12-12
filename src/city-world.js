@@ -76,7 +76,9 @@ function terrain(scene) {
   }
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
   geo.computeVertexNormals();
-  scene.add(new T.Mesh(geo, new T.MeshLambertMaterial({ vertexColors: true })));
+  const land = new T.Mesh(geo, new T.MeshLambertMaterial({ vertexColors: true }));
+  land.receiveShadow = true;
+  scene.add(land);
 
   const lane = new T.PlaneGeometry(1, 67, 1, 77);
   lane.rotateX(-Math.PI / 2);
@@ -89,7 +91,9 @@ function terrain(scene) {
     vertices.setY(i, height(x, z) + 0.045);
   }
   lane.computeVertexNormals();
-  scene.add(new T.Mesh(lane, surface('#c3b48f')));
+  const path = new T.Mesh(lane, surface('#c3b48f'));
+  path.receiveShadow = true;
+  scene.add(path);
 
   const sea = new T.Mesh(new T.PlaneGeometry(310, 195), new T.ShaderMaterial({
     uniforms: { time: { value: 0 }, light: { value: 1 } },
@@ -389,6 +393,14 @@ function clothesFor(body, color) {
   return coat;
 }
 
+function profile(points) {
+  return new T.LatheGeometry(points.map(([radius, y]) => new T.Vector2(radius, y)), 14);
+}
+const thigh = profile([[0,-.46],[.067,-.44],[.076,-.36],[.082,-.25],[.102,-.09],[.10,.026],[0,.065]]);
+const shin = profile([[0,-.402],[.072,-.39],[.067,-.29],[.078,-.16],[.077,-.04],[.069,.04],[0,.06]]);
+const sleeve = profile([[0,-.32],[.063,-.29],[.068,-.17],[.081,-.04],[.072,.02],[0,.072]]);
+const cuff = profile([[0,-.27],[.052,-.26],[.053,-.22],[.067,-.13],[.062,.015],[0,.06]]);
+
 export function makeActor(scene, color, skin, name, style = 0) {
   const root = new T.Group();
   const body = new T.Group();
@@ -398,35 +410,44 @@ export function makeActor(scene, color, skin, name, style = 0) {
   shadow.scale.set(.41, .31, 1);
   root.add(body, shadow);
   const torso = clothesFor(body, color);
-  head(body, skin, palette[style % palette.length]);
+  const skull = new T.Group();
+  head(skull, skin, palette[style % palette.length]);
+  skull.scale.set(.60,.68,.68);
+  skull.position.y = .57;
+  body.add(skull);
+  torso.position.y = .12;
+  torso.scale.set(.87, 1, .92);
+  rounded(torso, color, 0, 1.22, -.135, .205, .135, .089);
+  rounded(torso, '#272f39', 0, .747, 0, .201, .076, .158);
   const limbs = [];
   for (const side of [-1, 1]) {
     const leg = new T.Group();
-    leg.position.set(side * .118, .735, 0);
+    leg.position.set(side * .096, .886, 0);
     const knee = new T.Group();
-    knee.position.y = -.29;
-    rounded(leg, '#46556a', 0, -.167, 0, .108, .236, .114);
-    rounded(knee, '#46556a', 0, -.105, 0, .098, .205, .101);
-    rounded(knee, '#e9d5ac', 0, -.299, .051, .114, .055, .178);
-    rounded(knee, '#a26a55', 0, -.268, .043, .108, .073, .165);
+    knee.position.y = -.39;
+    part(leg, thigh, '#384458', 0, 0, 0, 1, 1, 1);
+    part(knee, shin, '#384458', 0, 0, 0, 1, 1, 1);
+    rounded(knee, '#e9d5ac', 0, -.430, .051, .085, .036, .142);
+    rounded(knee, '#a26a55', 0, -.389, .043, .082, .066, .135);
     leg.add(knee);
     const arm = new T.Group();
-    arm.position.set(side * .247, 1.245, 0);
+    arm.position.set(side * .195, 1.355, 0);
     const elbow = new T.Group();
-    elbow.position.set(side * .031, -.236, 0);
-    rounded(arm, color, side * .027, -.104, 0, .106, .169, .113).rotation.z = side * .13;
-    rounded(elbow, color, side * .01, -.052, .004, .085, .141, .089);
-    rounded(elbow, skin, side * .012, -.197, .013, .064, .094, .054);
+    elbow.position.set(side * .027, -.269, 0);
+    part(arm, sleeve, color, 0, 0, 0, 1, 1, 1).rotation.z = side * .11;
+    part(elbow, cuff, color, 0, 0, 0, 1, 1, 1);
+    rounded(elbow, skin, side * .012, -.31, .013, .046, .088, .054);
     arm.add(elbow);
     body.add(leg, arm);
     limbs.push({ leg, knee, arm, elbow, side });
   }
-  for (const group of [body, torso, ...limbs.flatMap(({ leg, knee, arm, elbow }) => [leg, knee, arm, elbow])]) mergeRigidParts(group);
+  for (const group of [body, skull, torso, ...limbs.flatMap(({ leg, knee, arm, elbow }) => [leg, knee, arm, elbow])]) mergeRigidParts(group);
   const badge = name ? board(name, color, 2.65) : null;
   if (badge) {
     badge.position.y = 2.13;
     root.add(badge);
   }
+  root.traverse(mesh => { if(mesh.isMesh && mesh !== shadow) mesh.receiveShadow = true; });
   scene.add(root);
   return { root, body, torso, limbs, badge, phase: 0, vehicle: '', ride: null, shadow };
 }
@@ -501,6 +522,11 @@ export function animateActor(actor, state, dt, time, snap = false) {
     body.position.z = 1.13;
   }
   torso.rotation.z = gait * 0.045;
+  actor.shadow.rotation.order = 'YXZ';
+  actor.shadow.rotation.y = -root.rotation.y;
+  actor.shadow.position.x = -.44 * Math.sin(root.rotation.y);
+  actor.shadow.position.z = -.44 * Math.cos(root.rotation.y);
+  actor.shadow.scale.set(.23,.66,1);
   actor.shadow.visible = state.vehicle !== 'boat';
 }
 

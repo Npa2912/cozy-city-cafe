@@ -1,3 +1,4 @@
+import { illuminate } from './lighting.js';
 import * as T from 'three';
 import './game.css';
 import { makeCity, makeActor, animateActor, discardActor, board } from './city-world.js';
@@ -11,7 +12,7 @@ const el = (id) => document.getElementById(id);
 const canvas = el('game');
 let renderer;
 try {
-  renderer = new T.WebGLRenderer({ canvas, antialias: !matchMedia('(pointer: coarse)').matches, powerPreference: 'high-performance' });
+  renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 } catch {
   el('feedback').textContent = 'Thiết bị cần WebGL 2 để chơi Cozy City.';
 }
@@ -28,21 +29,22 @@ function launch() {
   const ambient = new T.HemisphereLight('#dcf4ff', '#b89980', 1.5);
   sunlight.position.set(-18, 33, 10);
   root.add(sunlight, ambient);
-  if (!mobile) {
+  {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.autoUpdate = false;
     renderer.shadowMap.needsUpdate = true;
     renderer.shadowMap.type = T.PCFSoftShadowMap;
     sunlight.castShadow = true;
-    sunlight.shadow.mapSize.set(1024, 1024);
-    Object.assign(sunlight.shadow.camera, { left: -34, right: 34, top: 32, bottom: -43, far: 112 });
+    sunlight.shadow.mapSize.setScalar(mobile ? 1024 : 2048);
+    Object.assign(sunlight.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, far: 112 });
     sunlight.shadow.normalBias = .048;
-    sunlight.shadow.intensity = .62;
+    sunlight.shadow.intensity = .89;
   }
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
+  renderer.toneMappingExposure = .91;
   const city = makeCity(root);
+  const lightFrame = illuminate(root, renderer, sunlight);
   const local = makeActor(root, '#bc6254', '#e6ab87');
   const clothes = ['#799d88', '#6d80a7', '#c28762', '#937b9e', '#c86f73', '#6899a2'];
   const skins = ['#d6a079', '#a46752', '#edb799', '#bf8269'];
@@ -88,9 +90,9 @@ function launch() {
   let lastNotice = 0;
   let soloClock = 61000;
   let serverClock = 0;
-  let yaw = 0.24;
-  let pitch = 0.35;
-  let zoom = 7.4;
+  let yaw = 0.47;
+  let pitch = 0.16;
+  let zoom = 6.3;
   let joyX = 0, joyZ = 0, sprint = false;
   let drag;
   let merchantId = '';
@@ -551,8 +553,8 @@ function launch() {
     sky.copy(night).lerp(day, daylight).lerp(dawn, 0.44 * (1 - Math.min(1, Math.abs(sun) * 3)));
     root.fog.color.copy(nightFog).lerp(dayFog, daylight);
     sunlight.color.copy(cool).lerp(warm, daylight);
-    sunlight.intensity = 0.30 + daylight * 2.18;
-    ambient.intensity = 0.85 + daylight * 1.13;
+    sunlight.intensity = 0.30 + daylight * 3.35;
+    ambient.intensity = 0.58 + daylight * .77;
     city.sea.material.uniforms.light.value = daylight;
     city.clouds.opacity = .16 + daylight * .62;
   }
@@ -653,6 +655,7 @@ function launch() {
       slowFrames = 0;
       resize();
     }
+    lightFrame(camera, local.root.position, city.sea.material.uniforms.light.value, time);
     renderer.render(root, camera);
   });
 }
